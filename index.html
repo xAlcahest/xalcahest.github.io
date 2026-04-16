@@ -1,9 +1,344 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
-    <title>This is the title of the webpage!</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ifconfig - Your Network Info</title>
+    <style>
+      :root {
+        --bg: #1a1b26;
+        --fg: #a9b1d6;
+        --green: #9ece6a;
+        --cyan: #7dcfff;
+        --yellow: #e0af68;
+        --magenta: #bb9af7;
+        --red: #f7768e;
+        --comment: #565f89;
+        --surface: #24283b;
+        --border: #3b4261;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        background: var(--bg);
+        color: var(--fg);
+        font-family: "SF Mono", "Cascadia Code", "Fira Code", "JetBrains Mono", "Consolas", monospace;
+        font-size: 15px;
+        line-height: 1.6;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 2rem 1rem;
+      }
+
+      .terminal {
+        width: 100%;
+        max-width: 720px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+      }
+
+      .terminal-bar {
+        background: var(--bg);
+        padding: 0.5rem 1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .terminal-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+      }
+
+      .terminal-dot.red { background: var(--red); }
+      .terminal-dot.yellow { background: var(--yellow); }
+      .terminal-dot.green { background: var(--green); }
+
+      .terminal-title {
+        flex: 1;
+        text-align: center;
+        color: var(--comment);
+        font-size: 0.85rem;
+      }
+
+      .terminal-body {
+        padding: 1.5rem;
+      }
+
+      .prompt {
+        color: var(--green);
+      }
+
+      .prompt::before {
+        content: "$ ";
+        color: var(--magenta);
+      }
+
+      .output {
+        margin: 1rem 0 1.5rem 0;
+      }
+
+      .info-row {
+        display: flex;
+        padding: 0.3rem 0;
+      }
+
+      .info-label {
+        color: var(--cyan);
+        min-width: 180px;
+        flex-shrink: 0;
+      }
+
+      .info-value {
+        color: var(--fg);
+        word-break: break-all;
+      }
+
+      .info-value.highlight {
+        color: var(--yellow);
+        font-weight: bold;
+        font-size: 1.1em;
+      }
+
+      .separator {
+        border: none;
+        border-top: 1px dashed var(--border);
+        margin: 0.8rem 0;
+      }
+
+      .loading {
+        color: var(--comment);
+        animation: blink 1s step-end infinite;
+      }
+
+      @keyframes blink {
+        50% { opacity: 0; }
+      }
+
+      .cursor {
+        display: inline-block;
+        width: 8px;
+        height: 1.1em;
+        background: var(--fg);
+        vertical-align: text-bottom;
+        animation: blink 1s step-end infinite;
+      }
+
+      .error-msg {
+        color: var(--red);
+      }
+
+      .copy-btn {
+        background: var(--border);
+        color: var(--fg);
+        border: 1px solid var(--comment);
+        border-radius: 4px;
+        padding: 0.25rem 0.6rem;
+        font-family: inherit;
+        font-size: 0.8rem;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+
+      .copy-btn:hover {
+        background: var(--comment);
+      }
+
+      .ip-row {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+
+      .section-comment {
+        color: var(--comment);
+        font-style: italic;
+        margin-bottom: 0.3rem;
+      }
+
+      footer {
+        margin-top: 2rem;
+        color: var(--comment);
+        font-size: 0.8rem;
+        text-align: center;
+      }
+
+      footer a {
+        color: var(--cyan);
+        text-decoration: none;
+      }
+
+      footer a:hover {
+        text-decoration: underline;
+      }
+
+      .curl-hint {
+        margin-top: 1.5rem;
+        padding: 1rem;
+        background: var(--bg);
+        border-radius: 4px;
+        border: 1px solid var(--border);
+        max-width: 720px;
+        width: 100%;
+      }
+
+      .curl-hint code {
+        color: var(--green);
+      }
+
+      .curl-hint p {
+        color: var(--comment);
+        font-size: 0.85rem;
+        margin-bottom: 0.4rem;
+      }
+
+      @media (max-width: 600px) {
+        .info-row {
+          flex-direction: column;
+        }
+        .info-label {
+          min-width: unset;
+          margin-bottom: 0.1rem;
+        }
+        .info-value {
+          padding-left: 1rem;
+        }
+        body {
+          font-size: 13px;
+        }
+      }
+    </style>
   </head>
   <body>
-    <p>This is an example paragraph. Anything in the <strong>body</strong> tag will appear on the page, just like this <strong>p</strong> tag and its contents.</p>
+    <div class="terminal">
+      <div class="terminal-bar">
+        <div class="terminal-dot red"></div>
+        <div class="terminal-dot yellow"></div>
+        <div class="terminal-dot green"></div>
+        <div class="terminal-title">ifconfig</div>
+      </div>
+      <div class="terminal-body" id="terminal-body">
+        <div class="prompt">ifconfig</div>
+        <div class="output" id="output">
+          <span class="loading">Fetching network info...</span>
+        </div>
+        <div class="prompt"><span class="cursor"></span></div>
+      </div>
+    </div>
+
+    <div class="curl-hint">
+      <p>You can also get your IP from the command line:</p>
+      <code>curl ifconfig.me</code>
+    </div>
+
+    <footer>
+      <p>A minimal ifconfig clone &mdash; <a href="https://github.com/xAlcahest/xalcahest.github.io">source</a></p>
+    </footer>
+
+    <script>
+      const output = document.getElementById("output");
+
+      function escapeHtml(text) {
+        const div = document.createElement("div");
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      function renderInfo(data) {
+        const ip = data.ip || "N/A";
+        const hostname = data.hostname || "N/A";
+        const city = data.city || "N/A";
+        const region = data.region || "N/A";
+        const country = data.country || "N/A";
+        const loc = data.loc || "N/A";
+        const org = data.org || "N/A";
+        const timezone = data.timezone || "N/A";
+        const postal = data.postal || "N/A";
+
+        output.innerHTML = `
+          <div class="section-comment"># network interface: public</div>
+          <div class="info-row">
+            <span class="info-label">ip_addr</span>
+            <span class="info-value ip-row">
+              <span class="highlight" id="ip-display">${escapeHtml(ip)}</span>
+              <button class="copy-btn" onclick="copyIP()" id="copy-btn" title="Copy IP">copy</button>
+            </span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">hostname</span>
+            <span class="info-value">${escapeHtml(hostname)}</span>
+          </div>
+          <hr class="separator">
+          <div class="section-comment"># geolocation</div>
+          <div class="info-row">
+            <span class="info-label">city</span>
+            <span class="info-value">${escapeHtml(city)}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">region</span>
+            <span class="info-value">${escapeHtml(region)}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">country</span>
+            <span class="info-value">${escapeHtml(country)}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">postal</span>
+            <span class="info-value">${escapeHtml(postal)}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">coordinates</span>
+            <span class="info-value">${escapeHtml(loc)}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">timezone</span>
+            <span class="info-value">${escapeHtml(timezone)}</span>
+          </div>
+          <hr class="separator">
+          <div class="section-comment"># network</div>
+          <div class="info-row">
+            <span class="info-label">org</span>
+            <span class="info-value">${escapeHtml(org)}</span>
+          </div>
+        `;
+      }
+
+      function renderError(message) {
+        output.innerHTML = `<span class="error-msg">Error: ${escapeHtml(message)}</span>`;
+      }
+
+      function copyIP() {
+        const ip = document.getElementById("ip-display").textContent;
+        navigator.clipboard.writeText(ip).then(function() {
+          const btn = document.getElementById("copy-btn");
+          btn.textContent = "copied!";
+          setTimeout(function() { btn.textContent = "copy"; }, 1500);
+        });
+      }
+
+      fetch("https://ipinfo.io/json")
+        .then(function(res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function(data) {
+          renderInfo(data);
+        })
+        .catch(function(err) {
+          renderError("Could not retrieve network info. " + err.message);
+        });
+    </script>
   </body>
 </html>
